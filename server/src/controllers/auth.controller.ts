@@ -1,4 +1,10 @@
-import { findUserById, updatePassword, verifyCredentials } from "../services/auth.service.js";
+import {
+  findUserById,
+  requestPasswordReset,
+  setPasswordWithToken,
+  updatePassword,
+  verifyCredentials,
+} from "../services/auth.service.js";
 import {
   createSession,
   deleteAllSessions,
@@ -9,7 +15,12 @@ import { AppError } from "../utils/AppError.js";
 import { catchAsync } from "../utils/catchAsync.js";
 import { clearAuthCookies, setAuthCookies } from "../utils/cookies.js";
 import { signAccessToken } from "../utils/tokens.js";
-import { changePasswordSchema, loginSchema } from "../validators/auth.schema.js";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  setPasswordSchema,
+} from "../validators/auth.schema.js";
 
 export const login = catchAsync(async (req, res) => {
   const user = await verifyCredentials(loginSchema.parse(req.body));
@@ -53,6 +64,26 @@ export const changePassword = catchAsync(async (req, res) => {
 
   setAuthCookies(res, signAccessToken(id, role), refreshToken);
   res.json({ message: "Password changed" });
+});
+
+export const forgotPassword = catchAsync(async (req, res) => {
+  const { email } = forgotPasswordSchema.parse(req.body);
+
+  // Not awaited, so response time doesn't reveal whether the email exists
+  void requestPasswordReset(email);
+  res.json({ message: "If that email has an account, a reset link is on its way" });
+});
+
+export const resetPassword = catchAsync(async (req, res) => {
+  const { token, password } = setPasswordSchema.parse(req.body);
+  await setPasswordWithToken(token, "reset", password);
+  res.json({ message: "Password reset. You can now log in." });
+});
+
+export const acceptInvite = catchAsync(async (req, res) => {
+  const { token, password } = setPasswordSchema.parse(req.body);
+  await setPasswordWithToken(token, "invite", password);
+  res.json({ message: "Account ready. You can now log in." });
 });
 
 export const me = catchAsync(async (req, res) => {

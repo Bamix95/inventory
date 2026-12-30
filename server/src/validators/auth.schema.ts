@@ -18,5 +18,12 @@ export const changePasswordSchema = z
     path: ["newPassword"],
   });
 
+export const forgotPasswordSchema = z.object({ email });
+
+export const setPasswordSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: newPassword,
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

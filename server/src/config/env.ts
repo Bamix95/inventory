@@ -16,4 +16,6 @@ export const env = {
   clientUrl: requireEnv("CLIENT_URL", "http://localhost:3000"),
   databaseUrl: requireEnv("DATABASE_URL"),
   jwtSecret: requireEnv("JWT_SECRET"),
+  brevoApiKey: requireEnv("BREVO_API_KEY"),
+  emailFrom: requireEnv("EMAIL_FROM"),
 };
