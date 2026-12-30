@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 
 export const pool = new Pool({
   connectionString: env.databaseUrl,
+  connectionTimeoutMillis: 15_000,
 });
 
 pool.on("error", (error) => {
