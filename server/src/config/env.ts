@@ -11,7 +11,9 @@ const requireEnv = (key: string, defaultValue?: string): string => {
 };
 
 export const env = {
+  nodeEnv: requireEnv("NODE_ENV", "development"),
   port: Number(requireEnv("PORT", "4000")),
-  nodeEnv: requireEnv("NODE_ENV"),
+  clientUrl: requireEnv("CLIENT_URL", "http://localhost:3000"),
   databaseUrl: requireEnv("DATABASE_URL"),
+  jwtSecret: requireEnv("JWT_SECRET"),
 };
