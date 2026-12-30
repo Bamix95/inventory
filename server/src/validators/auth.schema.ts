@@ -1,17 +1,22 @@
 import { z } from "zod";
 
-const email = z.string().trim().toLowerCase().pipe(z.email());
-
-export const registerSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  email,
-  password: z.string().min(8).max(72),
-});
+export const email = z.string().trim().toLowerCase().pipe(z.email());
+export const newPassword = z.string().min(8).max(72);
 
 export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(72),
 });
 
-export type RegisterInput = z.infer<typeof registerSchema>;
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(72),
+    newPassword,
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: "New password must be different",
+    path: ["newPassword"],
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

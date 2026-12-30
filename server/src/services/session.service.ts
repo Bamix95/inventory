@@ -25,6 +25,7 @@ export const rotateSession = async (token: string) => {
   );
 
   if (used.rows.length === 0) {
+    // A token that was already used may have been stolen
     await pool.query(
       `DELETE FROM refresh_tokens WHERE user_id IN (
          SELECT user_id FROM refresh_tokens
@@ -42,4 +43,14 @@ export const rotateSession = async (token: string) => {
 
 export const deleteSession = async (token: string) => {
   await pool.query("DELETE FROM refresh_tokens WHERE token_hash = $1", [hashToken(token)]);
+};
+
+export const deleteAllSessions = async (userId: string) => {
+  await pool.query("DELETE FROM refresh_tokens WHERE user_id = $1", [userId]);
+};
+
+
+export const deleteExpiredSessions = async () => {
+  const result = await pool.query("DELETE FROM refresh_tokens WHERE expires_at < now()");
+  return result.rowCount ?? 0;
 };
