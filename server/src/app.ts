@@ -8,13 +8,16 @@ import { logger } from "./config/logger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import authRoutes from "./routes/auth.routes.js";
+import categoryRoutes from "./routes/category.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import productRoutes from "./routes/product.routes.js";
+import saleRoutes from "./routes/sale.routes.js";
+import uploadRoutes from "./routes/upload.routes.js";
 import userRoutes from "./routes/user.routes.js";
 
 const app = express();
 
-app.set("trust proxy", 1);
-
+app.set("trust proxy", 1); // we'll verify this when we deploy
 
 app.use(pinoHttp({ logger }));
 app.use(helmet());
@@ -25,6 +28,10 @@ app.use(cookieParser());
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/sales", saleRoutes);
+app.use("/api/uploads", uploadRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

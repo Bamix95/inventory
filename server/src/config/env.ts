@@ -18,4 +18,7 @@ export const env = {
   jwtSecret: requireEnv("JWT_SECRET"),
   brevoApiKey: requireEnv("BREVO_API_KEY"),
   emailFrom: requireEnv("EMAIL_FROM"),
+  cloudinaryCloudName: requireEnv("CLOUDINARY_CLOUD_NAME"),
+  cloudinaryApiKey: requireEnv("CLOUDINARY_API_KEY"),
+  cloudinaryApiSecret: requireEnv("CLOUDINARY_API_SECRET"),
 };

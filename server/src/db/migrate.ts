@@ -1,13 +1,15 @@
-import { readFile } from "node:fs/promises";
 import { pool } from "./db.js";
+import { runMigrations } from "./runMigrations.js";
+
+const client = await pool.connect();
 
 try {
-  const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
-  await pool.query(schema);
-  console.log("Database schema applied");
+  await runMigrations(client);
+  console.log("Database is up to date");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
 } finally {
+  client.release();
   await pool.end();
 }
