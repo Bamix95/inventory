@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { LoginForm } from "@/components/auth/LoginForm";
+
+export const metadata: Metadata = { title: "Sign in | Inventory" };
+
+export default function LoginPage() {
+  return (
+    <AuthShell
+      title="Welcome back"
+      description="Sign in to manage your inventory"
+    >
+      <LoginForm />
+    </AuthShell>
+  );
+}
