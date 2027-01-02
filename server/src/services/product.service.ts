@@ -7,6 +7,7 @@ import type {
   UpdateProductInput,
 } from "../validators/product.schema.js";
 import { recordMovement } from "./stock.service.js";
+import { deleteImageIfUnused } from "./upload.service.js";
 
 // Cost price is only selected for admins
 const select = (showCost: boolean) => `
@@ -113,6 +114,7 @@ export const createProduct = async (
 };
 
 export const updateProduct = async (id: string, input: UpdateProductInput, showCost: boolean) => {
+  const { imageUrl: oldImage } = await getProduct(id, false);
   const entries = Object.entries(input).filter(([, value]) => value !== undefined);
   const assignments = entries.map(
     ([key], index) => `${columns[key as keyof UpdateProductInput]} = $${index + 2}`
@@ -127,14 +129,21 @@ export const updateProduct = async (id: string, input: UpdateProductInput, showC
     .catch(handleDbError);
 
   if (!result.rowCount) throw new AppError(404, "Product not found");
+
+  if (oldImage && input.imageUrl !== undefined && input.imageUrl !== oldImage) {
+    void deleteImageIfUnused(oldImage);
+  }
+
   return getProduct(id, showCost);
 };
 
 export const deleteProduct = async (id: string) => {
-  const result = await pool.query(
-    "UPDATE products SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL",
+  const { imageUrl } = await getProduct(id, false);
+
+  await pool.query(
+    "UPDATE products SET deleted_at = now(), image_url = NULL WHERE id = $1",
     [id]
   );
 
-  if (!result.rowCount) throw new AppError(404, "Product not found");
+  if (imageUrl) void deleteImageIfUnused(imageUrl);
 };

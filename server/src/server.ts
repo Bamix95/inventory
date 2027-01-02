@@ -10,14 +10,27 @@ const server = app.listen(env.port, (error) => {
   startSessionCleanup();
 });
 
-const shutdown = (signal: string) => {
-  logger.info(`${signal} received, shutting down`);
+const shutdown = (reason: string, exitCode = 0) => {
+  logger.info(`${reason}, shutting down`);
+
+  // Don't hang forever if a request never finishes
+  setTimeout(() => process.exit(1), 10_000).unref();
 
   server.close(async () => {
     await pool.end();
-    process.exit(0);
+    process.exit(exitCode);
   });
 };
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+process.on("unhandledRejection", (error) => {
+  logger.error(error, "Unhandled rejection");
+  shutdown("Unhandled rejection", 1);
+});
+
+process.on("uncaughtException", (error) => {
+  logger.fatal(error, "Uncaught exception");
+  shutdown("Uncaught exception", 1);
+});

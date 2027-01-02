@@ -4,6 +4,12 @@ import { catchAsync } from "../utils/catchAsync.js";
 
 const router = Router();
 
+
+router.get("/live", (_req, res) => {
+  res.json({ message: "API is running" });
+});
+
+
 router.get(
   "/",
   catchAsync(async (_req, res) => {

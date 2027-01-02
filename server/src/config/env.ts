@@ -13,6 +13,7 @@ const requireEnv = (key: string, defaultValue?: string): string => {
 export const env = {
   nodeEnv: requireEnv("NODE_ENV", "development"),
   port: Number(requireEnv("PORT", "4000")),
+  trustProxy: Number(requireEnv("TRUST_PROXY", "1")),
   clientUrl: requireEnv("CLIENT_URL", "http://localhost:3000"),
   databaseUrl: requireEnv("DATABASE_URL"),
   jwtSecret: requireEnv("JWT_SECRET"),
@@ -22,3 +23,7 @@ export const env = {
   cloudinaryApiKey: requireEnv("CLOUDINARY_API_KEY"),
   cloudinaryApiSecret: requireEnv("CLOUDINARY_API_SECRET"),
 };
+
+if (env.nodeEnv === "production" && env.jwtSecret.length < 32) {
+  throw new Error("JWT_SECRET must be at least 32 characters");
+}
