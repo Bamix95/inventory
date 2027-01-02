@@ -8,8 +8,10 @@ import type {
 } from "../validators/product.schema.js";
 import { recordMovement } from "./stock.service.js";
 
-const select = `
+// Cost price is only selected for admins
+const select = (showCost: boolean) => `
   SELECT p.id, p.name, p.sku, p.price, p.quantity,
+         ${showCost ? 'p.cost_price AS "costPrice",' : ""}
          p.low_stock_level AS "lowStockLevel",
          p.category_id AS "categoryId", c.name AS "categoryName",
          p.image_url AS "imageUrl"
@@ -21,6 +23,7 @@ const columns: Record<keyof UpdateProductInput, string> = {
   name: "name",
   sku: "sku",
   price: "price",
+  costPrice: "cost_price",
   lowStockLevel: "low_stock_level",
   categoryId: "category_id",
   imageUrl: "image_url",
@@ -33,7 +36,10 @@ const handleDbError = (error: unknown): never => {
   throw error;
 };
 
-export const listProducts = async ({ search, categoryId, lowStock, page, limit }: ListProductsInput) => {
+export const listProducts = async (
+  { search, categoryId, lowStock, page, limit }: ListProductsInput,
+  showCost: boolean
+) => {
   const pattern = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : null;
   const where = `
     WHERE p.deleted_at IS NULL
@@ -43,7 +49,7 @@ export const listProducts = async ({ search, categoryId, lowStock, page, limit }
   const filters = [pattern, categoryId ?? null, lowStock === "true"];
 
   const [items, count] = await Promise.all([
-    pool.query(`${select} ${where} ORDER BY p.created_at DESC LIMIT $4 OFFSET $5`, [
+    pool.query(`${select(showCost)} ${where} ORDER BY p.created_at DESC LIMIT $4 OFFSET $5`, [
       ...filters,
       limit,
       (page - 1) * limit,
@@ -56,23 +62,32 @@ export const listProducts = async ({ search, categoryId, lowStock, page, limit }
   return { products: items.rows, page, limit, total, totalPages: Math.ceil(total / limit) };
 };
 
-export const getProduct = async (id: string) => {
-  const result = await pool.query(`${select} WHERE p.id = $1 AND p.deleted_at IS NULL`, [id]);
+export const getProduct = async (id: string, showCost: boolean) => {
+  const result = await pool.query(
+    `${select(showCost)} WHERE p.id = $1 AND p.deleted_at IS NULL`,
+    [id]
+  );
 
   if (!result.rows[0]) throw new AppError(404, "Product not found");
   return result.rows[0];
 };
 
-export const createProduct = async (input: CreateProductInput, userId: string) => {
+export const createProduct = async (
+  input: CreateProductInput,
+  userId: string,
+  showCost: boolean
+) => {
   const id = await withTransaction(async (client) => {
     const result = await client.query(
-      `INSERT INTO products (name, sku, price, quantity, low_stock_level, category_id, image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO products
+         (name, sku, price, cost_price, quantity, low_stock_level, category_id, image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
       [
         input.name,
         input.sku,
         input.price,
+        input.costPrice,
         input.quantity,
         input.lowStockLevel,
         input.categoryId,
@@ -94,10 +109,10 @@ export const createProduct = async (input: CreateProductInput, userId: string) =
     return productId;
   }).catch(handleDbError);
 
-  return getProduct(id);
+  return getProduct(id, showCost);
 };
 
-export const updateProduct = async (id: string, input: UpdateProductInput) => {
+export const updateProduct = async (id: string, input: UpdateProductInput, showCost: boolean) => {
   const entries = Object.entries(input).filter(([, value]) => value !== undefined);
   const assignments = entries.map(
     ([key], index) => `${columns[key as keyof UpdateProductInput]} = $${index + 2}`
@@ -112,7 +127,7 @@ export const updateProduct = async (id: string, input: UpdateProductInput) => {
     .catch(handleDbError);
 
   if (!result.rowCount) throw new AppError(404, "Product not found");
-  return getProduct(id);
+  return getProduct(id, showCost);
 };
 
 export const deleteProduct = async (id: string) => {

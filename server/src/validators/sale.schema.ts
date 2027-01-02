@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const createSaleSchema = z.object({
+  paymentMethod: z.enum(["cash", "transfer", "card"]).default("cash"),
   items: z
     .array(
       z.object({

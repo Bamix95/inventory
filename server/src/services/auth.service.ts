@@ -41,6 +41,20 @@ export const findUserById = async (id: string) => {
   return result.rows[0];
 };
 
+export const updateName = async (id: string, name: string) => {
+  const result = await pool.query(
+    `UPDATE users SET name = $2 WHERE id = $1 AND is_active
+     RETURNING id, name, email, role`,
+    [id, name]
+  );
+
+  if (!result.rows[0]) {
+    throw new AppError(401, "Not authenticated");
+  }
+
+  return result.rows[0];
+};
+
 export const updatePassword = async (
   userId: string,
   { currentPassword, newPassword }: ChangePasswordInput

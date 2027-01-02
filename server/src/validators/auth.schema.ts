@@ -25,5 +25,9 @@ export const setPasswordSchema = z.object({
   password: newPassword,
 });
 
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

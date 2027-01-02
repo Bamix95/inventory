@@ -1,7 +1,9 @@
+import type { Request, Response } from "express";
 import {
   findUserById,
   requestPasswordReset,
   setPasswordWithToken,
+  updateName,
   updatePassword,
   verifyCredentials,
 } from "../services/auth.service.js";
@@ -11,8 +13,10 @@ import {
   deleteSession,
   rotateSession,
 } from "../services/session.service.js";
+import type { Role } from "../types/express.js";
 import { AppError } from "../utils/AppError.js";
 import { catchAsync } from "../utils/catchAsync.js";
+import { getRefreshToken, isMobile } from "../utils/client.js";
 import { clearAuthCookies, setAuthCookies } from "../utils/cookies.js";
 import { signAccessToken } from "../utils/tokens.js";
 import {
@@ -20,29 +24,44 @@ import {
   forgotPasswordSchema,
   loginSchema,
   setPasswordSchema,
+  updateProfileSchema,
 } from "../validators/auth.schema.js";
+
+const sendSession = (
+  req: Request,
+  res: Response,
+  user: { id: string; role: Role },
+  refreshToken: string,
+  body: object
+) => {
+  const accessToken = signAccessToken(user.id, user.role);
+
+  if (isMobile(req)) {
+    res.json({ ...body, accessToken, refreshToken });
+    return;
+  }
+
+  setAuthCookies(res, accessToken, refreshToken);
+  res.json(body);
+};
 
 export const login = catchAsync(async (req, res) => {
   const user = await verifyCredentials(loginSchema.parse(req.body));
-  const refreshToken = await createSession(user.id);
-
-  setAuthCookies(res, signAccessToken(user.id, user.role), refreshToken);
-  res.json({ user });
+  sendSession(req, res, user, await createSession(user.id), { user });
 });
 
 export const refresh = catchAsync(async (req, res) => {
-  const token = req.cookies?.refreshToken;
+  const token = getRefreshToken(req);
   if (!token) throw new AppError(401, "Not authenticated");
 
   const { userId, refreshToken } = await rotateSession(token);
   const user = await findUserById(userId);
 
-  setAuthCookies(res, signAccessToken(user.id, user.role), refreshToken);
-  res.json({ user });
+  sendSession(req, res, user, refreshToken, { user });
 });
 
 export const logout = catchAsync(async (req, res) => {
-  const token = req.cookies?.refreshToken;
+  const token = getRefreshToken(req);
   if (token) await deleteSession(token);
 
   clearAuthCookies(res);
@@ -57,13 +76,10 @@ export const logoutAll = catchAsync(async (req, res) => {
 });
 
 export const changePassword = catchAsync(async (req, res) => {
-  const { id, role } = req.user!;
+  const user = req.user!;
 
-  await updatePassword(id, changePasswordSchema.parse(req.body));
-  const refreshToken = await createSession(id);
-
-  setAuthCookies(res, signAccessToken(id, role), refreshToken);
-  res.json({ message: "Password changed" });
+  await updatePassword(user.id, changePasswordSchema.parse(req.body));
+  sendSession(req, res, user, await createSession(user.id), { message: "Password changed" });
 });
 
 export const forgotPassword = catchAsync(async (req, res) => {
@@ -89,4 +105,9 @@ export const acceptInvite = catchAsync(async (req, res) => {
 export const me = catchAsync(async (req, res) => {
   const user = await findUserById(req.user!.id);
   res.json({ user });
+});
+
+export const updateProfile = catchAsync(async (req, res) => {
+  const { name } = updateProfileSchema.parse(req.body);
+  res.json({ user: await updateName(req.user!.id, name) });
 });

@@ -6,7 +6,8 @@ import type { CreateSaleInput, ListSalesInput } from "../validators/sale.schema.
 import { recordMovement } from "./stock.service.js";
 
 const select = `
-  SELECT s.id, s.total, s.created_at AS "createdAt", s.voided_at AS "voidedAt",
+  SELECT s.id, s.total, s.payment_method AS "paymentMethod",
+         s.created_at AS "createdAt", s.voided_at AS "voidedAt",
          u.name AS "soldBy",
          json_agg(json_build_object(
            'productId', i.product_id,
@@ -55,7 +56,7 @@ const takeStock = async (client: PoolClient, productId: string, quantity: number
   const result = await client.query(
     `UPDATE products SET quantity = quantity - $2, updated_at = now()
      WHERE id = $1 AND deleted_at IS NULL AND quantity >= $2
-     RETURNING name, price, quantity AS balance`,
+     RETURNING name, price, cost_price AS cost, quantity AS balance`,
     [productId, quantity]
   );
 
@@ -71,23 +72,25 @@ const takeStock = async (client: PoolClient, productId: string, quantity: number
   throw new AppError(409, `Not enough stock for ${product.name}. Only ${product.quantity} left.`);
 };
 
-export const createSale = async (userId: string, { items }: CreateSaleInput) => {
+export const createSale = async (userId: string, { items, paymentMethod }: CreateSaleInput) => {
   // A fixed order stops two sales from deadlocking each other
   const ordered = [...items].sort((a, b) => a.productId.localeCompare(b.productId));
 
   const saleId = await withTransaction(async (client) => {
-    const sale = await client.query("INSERT INTO sales (sold_by) VALUES ($1) RETURNING id", [
-      userId,
-    ]);
+    const sale = await client.query(
+      "INSERT INTO sales (sold_by, payment_method) VALUES ($1, $2) RETURNING id",
+      [userId, paymentMethod]
+    );
     const id: string = sale.rows[0].id;
 
     for (const { productId, quantity } of ordered) {
       const product = await takeStock(client, productId, quantity);
 
       await client.query(
-        `INSERT INTO sale_items (sale_id, product_id, product_name, unit_price, quantity)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, productId, product.name, product.price, quantity]
+        `INSERT INTO sale_items
+           (sale_id, product_id, product_name, unit_price, unit_cost, quantity)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, productId, product.name, product.price, product.cost, quantity]
       );
       await recordMovement(client, {
         productId,

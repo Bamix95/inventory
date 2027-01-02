@@ -2,11 +2,13 @@ import { z } from "zod";
 import { env } from "../config/env.js";
 
 const count = z.number().int().min(0).max(1_000_000);
+const money = z.number().min(0).max(1_000_000_000).multipleOf(0.01);
 
 const fields = z.object({
   name: z.string().trim().min(1).max(150),
   sku: z.string().trim().toUpperCase().min(1).max(40),
-  price: z.number().min(0).max(1_000_000_000).multipleOf(0.01),
+  price: money,
+  costPrice: money,
   quantity: count,
   lowStockLevel: count,
   categoryId: z.uuid().nullable(),
@@ -14,6 +16,7 @@ const fields = z.object({
 });
 
 export const createProductSchema = fields.extend({
+  costPrice: money.default(0),
   quantity: count.default(0),
   lowStockLevel: count.default(5),
   categoryId: z.uuid().nullable().default(null),

@@ -4,7 +4,8 @@ import { AppError } from "../utils/AppError.js";
 import { verifyAccessToken } from "../utils/tokens.js";
 
 export const requireAuth: RequestHandler = (req, _res, next) => {
-  const token = req.cookies?.accessToken;
+  const header = req.get("authorization");
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : req.cookies?.accessToken;
 
   if (!token) {
     next(new AppError(401, "Not authenticated"));
